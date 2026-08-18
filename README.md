@@ -1,13 +1,16 @@
 # clip
 
-Copy terminal output to two places at once:
+Copy terminal output to the local clipboard and a shared server buffer over
+SSH.
 
-1. the local clipboard through OSC 52
-2. a user-private buffer on the remote machine
+## Install
 
-This is useful when working over SSH. The local terminal can receive the
-content with its normal paste shortcut, while other SSH sessions or tmux panes
-can read the same server buffer with `clip -p`.
+```bash
+tmp="$(mktemp)" && curl -fsSL https://raw.githubusercontent.com/kimtaekkyun/clip/main/clip -o "$tmp" && mkdir -p "$HOME/.local/bin" && install -m 755 "$tmp" "$HOME/.local/bin/clip" && rm -f "$tmp"
+```
+
+This installs the latest script from `main`. Review or pin a release for
+automated use.
 
 ## Usage
 
@@ -17,70 +20,34 @@ clip -p
 clip -p | another-command
 ```
 
-`clip` removes ANSI CSI formatting sequences before storing or copying the
-input, so colored command output becomes plain text.
+- `clip` stores the input on the server and sends it to the local clipboard
+  through OSC 52.
+- `clip -p` prints the shared server buffer; it does not read the local
+  clipboard or insert text into the current shell prompt.
+- ANSI CSI formatting sequences are removed before storing and copying.
 
-`clip -p` prints the server buffer; it does not query the local OS clipboard
-and does not insert text into the current shell's readline prompt.
+The server buffer is shared by the same user on the same host, across SSH
+sessions and tmux panes. It is stored in `$XDG_RUNTIME_DIR/clip/buffer`, or
+`~/.cache/clip/buffer` when `XDG_RUNTIME_DIR` is unavailable. The directory
+and file are private to the user.
 
-## How it works
+## Requirements
 
-The command stores the cleaned input atomically in:
+- Bash 3.2+
+- `base64`, `tr`, `sed`, `mktemp`, `chmod`, `mv`, and `cat`
+- An OSC 52-capable terminal for local clipboard integration
 
-```text
-$XDG_RUNTIME_DIR/clip/buffer
-```
+The server buffer works even when OSC 52 is unsupported. Windows Terminal,
+iTerm2, Kitty, WezTerm, and Alacritty support OSC 52 clipboard writes.
+macOS Terminal.app and Ubuntu's default GNOME Terminal currently do not.
 
-If `XDG_RUNTIME_DIR` is unavailable, it uses `~/.cache/clip/buffer`. The
-directory is mode `700` and the buffer is mode `600`. The buffer is shared by
-the same user on the same server, across SSH sessions and tmux panes.
-
-It then emits an OSC 52 clipboard sequence. The local terminal emulator
-receives that sequence through SSH and, if supported, writes the decoded
-content to the local OS clipboard. OSC 52 support is terminal-specific; it is
-not a universal OS clipboard API.
-
-When running inside tmux, the sequence uses tmux passthrough. Recent tmux
-versions may require this option:
+For tmux passthrough, recent versions may require:
 
 ```tmux
 set -g allow-passthrough on
 ```
 
-## Requirements
-
-- Bash 3.2 or newer
-- `base64`, `tr`, `sed`, `mktemp`, `chmod`, `mv`, and `cat`
-- a terminal emulator with OSC 52 support for local clipboard integration
-
-The server buffer works even when the terminal does not support OSC 52.
-
-Known terminal support varies by version and configuration. Windows Terminal,
-iTerm2, Kitty, WezTerm, and Alacritty support OSC 52 clipboard writes.
-macOS Terminal.app and Ubuntu's default GNOME Terminal do not currently
-support them.
-
-## Installation
-
-### One-line installation
-
-```bash
-tmp="$(mktemp)" && curl -fsSL https://raw.githubusercontent.com/kimtaekkyun/clip/main/clip -o "$tmp" && mkdir -p "$HOME/.local/bin" && install -m 755 "$tmp" "$HOME/.local/bin/clip" && rm -f "$tmp"
-```
-
-This installs the latest script from the `main` branch. Review or pin a
-release before using it in an automated environment.
-
-### From a checkout
-
-```bash
-mkdir -p "$HOME/.local/bin"
-install -m 755 clip "$HOME/.local/bin/clip"
-```
-
-Make sure `$HOME/.local/bin` is in your `PATH`.
-
-## Testing
+## Test
 
 ```bash
 tests/clip_test.sh
