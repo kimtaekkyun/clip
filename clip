@@ -1,0 +1,81 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+usage() {
+    cat >&2 <<'EOF'
+Usage:
+  clip       Copy stdin to the server buffer and local clipboard
+  clip -p    Print the server buffer to stdout
+EOF
+}
+
+if [[ -n "${XDG_RUNTIME_DIR:-}" ]]; then
+    buffer_dir="$XDG_RUNTIME_DIR/clip"
+else
+    buffer_dir="${HOME:?}/.cache/clip"
+fi
+buffer_file="$buffer_dir/buffer"
+
+mkdir -p "$buffer_dir"
+chmod 700 "$buffer_dir"
+
+copy_to_clipboard() {
+    local source_file="$1"
+
+    if ! command -v base64 >/dev/null 2>&1 || ! command -v tr >/dev/null 2>&1; then
+        printf 'clip: base64 and tr are required for local clipboard copy\n' >&2
+        return 1
+    fi
+
+    if [[ -n "${TMUX:-}" ]]; then
+        printf '\033Ptmux;\033\033]52;c;'
+        base64 < "$source_file" | tr -d '\n'
+        printf '\007\033\\'
+    else
+        printf '\033]52;c;'
+        base64 < "$source_file" | tr -d '\n'
+        printf '\007'
+    fi
+}
+
+strip_ansi() {
+    if ! command -v sed >/dev/null 2>&1; then
+        printf 'clip: sed is required to remove terminal control sequences\n' >&2
+        return 1
+    fi
+
+    LC_ALL=C sed -E $'s#\033\\[[0-?]*[ -/]*[@-~]##g'
+}
+
+case "${1:-}" in
+    -p)
+        if [[ $# -ne 1 ]]; then
+            usage
+            exit 2
+        fi
+        if [[ ! -f "$buffer_file" ]]; then
+            printf 'clip: server buffer is empty\n' >&2
+            exit 1
+        fi
+        cat "$buffer_file"
+        exit 0
+        ;;
+    -h|--help)
+        usage
+        exit 0
+        ;;
+    "")
+        ;;
+    *)
+        usage
+        exit 2
+        ;;
+esac
+
+temporary_file=$(mktemp "$buffer_dir/input.XXXXXX")
+trap 'rm -f "$temporary_file"' EXIT
+chmod 600 "$temporary_file"
+strip_ansi > "$temporary_file"
+
+mv -f "$temporary_file" "$buffer_file"
+copy_to_clipboard "$buffer_file"
