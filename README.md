@@ -6,11 +6,13 @@ SSH.
 ## Install
 
 ```bash
-tmp="$(mktemp)" && curl -fsSL https://raw.githubusercontent.com/kimtaekkyun/clip/main/clip -o "$tmp" && mkdir -p "$HOME/.local/bin" && install -m 755 "$tmp" "$HOME/.local/bin/clip" && rm -f "$tmp"
+curl -fsSL https://raw.githubusercontent.com/kimtaekkyun/clip/main/install.sh | sh
 ```
 
-This installs the latest script from `main`. Review or pin a release for
-automated use.
+This installs the latest script from `main` into `~/.local/bin`, which can
+be overridden with `CLIP_INSTALL_DIR`. Re-running the command updates an
+existing install. Review the script or pin a release for automated use, and
+make sure the install directory is on your `PATH`.
 
 ## Usage
 
